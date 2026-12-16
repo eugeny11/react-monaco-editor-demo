@@ -1,120 +1,141 @@
+import React, { useState } from 'react';
+import Editor from '@monaco-editor/react';
 import './App.css';
-import React, {useState, useEffect} from 'react';
-import Editor from '@monaco-editor/react'
+
+const initialCode = {
+    javascript: 'console.log("Hello, world!");',
+    python: 'print("Hello, world!")'
+};
+
+async function mockServer(language, code) {
+
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    if (!code.trim()) {
+        throw new Error('No code provided.');
+    }
+
+    if (code.length > 500) {
+        throw new Error('Demo limit: 500 characters.');
+    }
+
+    if (code.includes('DEMO_ERROR')) {
+        throw new Error('Simulated execution error.');
+    }
+
+    return {
+        output: `Simulation completed (${language}).\n\n${code}`
+    };
+}
 
 function App() {
 
-  const [code, setCode] = useState('// Write your code here');
-  const [language, setLanguage] = useState('javascript');
+    const [language, setLanguage] = useState('javascript');
+    const [drafts, setDrafts] = useState(initialCode);
+    const [output, setOutput] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
 
-  const [output, setOutput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+    const code = drafts[language];
 
-  const [fontSize, setFontSize] = useState(getFontSize());
-
-  // Function of font size calculation, depending on screen size
-  function getFontSize() {
-      if (window.innerWidth < 320) return 10; // Small size for small screen
-      return Math.max(10, Math.min(16, window.innerWidth / 40)); // Dynamic font
-  }
-
-  useEffect(() => {
-
-    // Renew the font size while the size of screen is changing
-    const handleResize = () => {
-      setFontSize(getFontSize());
-  };
-  window.addEventListener('resize', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-        setCode('// Write your code here');
+    const handleLanguageChange = (event) => {
+        setLanguage(event.target.value);
+        setOutput('');
     };
-}, []);
 
-  const mockServer = async (language, code) => {
-    return new Promise((resolve, reject) => {
-        setTimeout(() => {
-            if (!code.trim()) {
-                reject({
-                    status: 'error',
-                    error: 'Error: No code provided.',
-                });
-            } else if (code.includes('error')) {
-                reject({
-                    status: 'error',
-                    error: `SyntaxError: Unexpected token in ${language}`,
-                });
-            } else if (code.length > 500) {
-                reject({
-                    status: 'error',
-                    error: 'Error: Code is too long to execute.',
-                });
-            } else {
-                resolve({
-                    status: 'success',
-                    output: `Code executed successfully in ${language}.\nOutput:\n${code}`,
-                });
-            }
-        }, 1000);
-    });
-};
+    const handleCodeChange = (value) => {
+        setDrafts(previous => ({
+            ...previous,
+            [language]: value ?? ''
+        }));
+    };
 
+    const handleRun = async () => {
 
-  return (
-    <div className="app_container">
-      <header className="header">
-        <h1>Code Editor</h1>
-        <p>Choose a programming language, write your code, and run it!</p>
-    </header>
-      <select
-      className="language-selector"
-      value={language}
-      onChange={(e) => setLanguage(e.target.value)}
-      >
-        <option value="javascript">Javascript</option>
-        <option value="python">Python</option>
-      </select>
-      <div className="monaco-editor-container">
-    <Editor
-        height="100%"
-        language={language}
-        value={code}
-        onChange={(newValue) => setCode(newValue || '')}
-        options={{ 
-          fontSize: fontSize,
-          minimap: { enabled: false },
-          automaticLayout: true }}
-    />
-</div>
-      <button
-    className="app_button"
-    onClick={async () => {
-        setOutput('Running...');
-        setIsLoading(true); // Turn on the loading indicator
+        setOutput('Running simulation...');
+        setIsLoading(true);
+
         try {
             const response = await mockServer(language, code);
+
             setOutput(response.output);
+
         } catch (error) {
-            setOutput(error.error);
+
+            setOutput(`Error: ${error.message}`);
+
         } finally {
-            setIsLoading(false); // Turn off the loading indicator
+
+            setIsLoading(false);
         }
-    }}
-    disabled={isLoading} // Block the button while performing
->
-    {isLoading ? 'Running...' : 'Run Code'}
-      </button>
-      <div className="output_container">
-        <h3>Output:</h3>
-        <pre className="output">
-          {output ? output : 'Your output will appear here.'}
-        </pre>
-      </div>
-      <footer className="footer">
-       <p>Created by Eugeny Iakovlev - 2024</p>
-      </footer>
-    </div>
-  );
+    };
+
+    return (
+        <main className="app_container">
+
+            <header className="header">
+                <h1>Interactive Code Editor</h1>
+                <p>
+                    Write and edit JavaScript or Python code
+                    with syntax highlighting and simulated execution.
+                </p>
+            </header>
+
+            <select
+                className="language-selector"
+                aria-label="Programming language"
+                value={language}
+                onChange={handleLanguageChange}
+                disabled={isLoading}
+            >
+                <option value="javascript">JavaScript</option>
+                <option value="python">Python</option>
+            </select>
+
+            <div className="monaco-editor-container">
+
+                <Editor
+                    height="100%"
+                    language={language}
+                    value={code}
+                    onChange={handleCodeChange}
+                    options={{
+                        fontSize: 14,
+                        minimap: { enabled: false },
+                        automaticLayout: true,
+                        readOnly: isLoading
+                    }}
+                />
+
+            </div>
+
+            <button
+                className="app_button"
+                onClick={handleRun}
+                disabled={isLoading}
+            >
+                {isLoading ? 'Running...' : 'Simulate Run'}
+            </button>
+
+            <section
+                className="output_container"
+                aria-live="polite"
+            >
+                <h3>Simulation Output</h3>
+
+                <pre className="output">
+                    {output || 'Your simulation result will appear here.'}
+                </pre>
+            </section>
+
+            <footer className="footer">
+                <p>
+                    Portfolio demonstration — no code is actually executed.
+                </p>
+                <p>Originally developed in 2024.</p>
+            </footer>
+
+        </main>
+    );
 }
 
 export default App;
